@@ -1,46 +1,50 @@
 # Undervisited Radar
 
-Rank the next breakout: given one snapshot of small Roblox games, pick
-the games with under 25,000 total visits most likely to pass 100,000
-visits within the following 30 days.
+A forecaster for the make.fun bounty **Undervisited Radar: Rank the
+Next Roblox Breakout**. It reads one snapshot of game records and
+writes a ranked shortlist of the games under 25,000 total visits that
+it expects to pass 100,000 visits within the 30 days after the
+snapshot, likeliest first.
 
-![make.fun bounty](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)
-![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/kuroro0125/makefun-undervisited-radar/rank.svg)
-![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/kuroro0125/makefun-undervisited-radar/reward.svg)
+[![Competition](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/competitions/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![Rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/kuroro0125/makefun-undervisited-radar/rank.svg)](https://make.fun/competitions/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![Reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/kuroro0125/makefun-undervisited-radar/reward.svg)](https://make.fun/competitions/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 
-Bounty: https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4
+## How it runs
 
-## How it works
+The grader runs `python3 main.py` with no arguments. The program
+finds the single `*.in` file under `/input`, reads the snapshot, and
+writes its answer to `/output/<id>.out` in the form
+`{"ranked": ["g123", ...]}` — at most 10 ids, each an eligible game.
+For local testing it also accepts optional arguments:
+`python3 main.py <input.in> [output.out]`.
 
-`main.py` (Python 3.13, standard library only) reads the snapshot from
-`/input/<id>.in` and writes `{"ranked": [...]}` to `/output/<id>.out`.
-Run with two arguments — input path, output path — to check it against
-any local snapshot file instead.
+Python 3.13, standard library only, no network. The program is fully
+deterministic: the same snapshot always yields byte-identical output.
 
-Each eligible game is scored by a logistic model over ten features
-computed from the snapshot alone:
+## How it decides
 
-- the recent daily rate (median of the last seven days since release,
-  so one spike day cannot inflate it),
-- a robust Theil–Sen trend of log daily visits, overall and over the
-  freshest four days,
-- spike, recency and final-day ratios against that usual rate,
-- staying-power proxies (favourite rate, average session length),
-- the game's age and its size so far.
+Each eligible game is scored by a small logistic model over ten
+robust features computed from its daily-visit history after the
+pre-release zero days are dropped: the recent rate (median of the
+last seven live days), a Theil–Sen trend slope of the log counts,
+peak/recency/final-day ratios against that median rate, the
+favorites rate, session length, age, and total visits. Medians and
+Theil–Sen slopes keep a single spike day from dominating the trend.
 
-A platform-drift gate — the median trend of the established games
-(25,000+ visits) — then adapts the shortlist to the kind of week the
-snapshot was taken in: a falling week yields an empty list, a rising
-week the full ten picks, and a flat week only the picks the model is
-confident in (probability at least 0.15, at most six).
-
-The program is deterministic: the same snapshot always produces the
-same answer, byte for byte.
+A platform-drift gate then adapts the shortlist to the kind of week:
+the median trend slope of the established games (25,000 visits or
+more) measures whether the whole platform is rising or falling. In a
+falling week the program answers with an empty list; in a rising week
+it lists its top 10; otherwise it lists the games whose breakout
+probability clears a floor, up to 6.
 
 ## Verification
 
-Against the kit's 13 public examples the entry passes 11 (the brief's
-example at a perfect 1.0, and 10 of the 12 practice snapshots at their
-0.4 bar), with a mean score of 0.676. The two misses are quiet weeks
-whose breakouts include games that sit flat through the snapshot and
-only start rising afterwards — nothing in the snapshot shows them.
+Checked against the kit's 13 public examples with the kit's own
+checker: 11 of 13 pass, mean score 0.6757. The brief's example scores
+1.0000; the twelve practice snapshots score 0.2140, 0.3026, 0.7654,
+0.4197, 0.4197, 0.4292, 0.7313, 0.8701, 0.6325, 1.0000, 1.0000 and
+1.0000 (the first two fall under their 0.4 bar). Two runs over every
+example produce byte-identical output, and each run finishes in a
+fraction of the 2-second cap.
