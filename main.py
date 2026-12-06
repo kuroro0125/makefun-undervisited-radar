@@ -55,6 +55,10 @@ SCALES = [0.6476, 0.0892, 0.2923, 0.3738, 0.0298,
 
 GATE_EMPTY = -0.015   # platform drift below this: emit nothing
 GATE_VIRAL = 0.015    # platform drift above this: emit top 10
+# Empirical basis for the cutoffs (12 public practice weeks): the
+# no-breakout weeks drift at -0.023..-0.024, quiet weeks at
+# -0.011..-0.001, normal weeks at +0.001..+0.004 and viral weeks at
+# +0.025..+0.026, so both cutoffs sit in wide empty bands.
 PROB_CUT = 0.15       # quiet/normal weeks: minimum probability to list
 QUIET_CAP = 6         # quiet/normal weeks: at most this many picks
 MAX_PICKS = 10
@@ -82,7 +86,10 @@ def clamp(x, lo, hi):
 
 
 def features(game):
-    daily = game.get("daily_visits") or []
+    raw_daily = game.get("daily_visits") or []
+    # Defensive: the spec promises non-negative integers; clamp anything
+    # else so one malformed count cannot break the whole snapshot.
+    daily = [v if isinstance(v, int) and v >= 0 else 0 for v in raw_daily]
     visits = game.get("visits") or 0
     age = game.get("days_since_release") or len(daily)
     age = max(1, age)
